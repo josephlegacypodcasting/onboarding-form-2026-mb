@@ -1,0 +1,50 @@
+name: Health check
+
+on:
+  schedule:
+    # Lunes y jueves 13:00 UTC = 8:00 AM Bogotá. Dos veces por semana para
+    # mantener actividad en Supabase free (pausa tras ~7 días inactivo).
+    - cron: "0 13 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://ebrlenczijfhcrvjbkke.supabase.co
+      # Clave anon "publishable" — es pública por diseño (la usa el frontend).
+      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVicmxlbmN6aWpmaGNydmpia2tlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5MjY3MjMsImV4cCI6MjA5ODUwMjcyM30.AtkRmpyKOA4sMnyPzvpzy9PYtC1gf1byjiJwHthxD-4
+      APP_URL: https://onboarding-form-2026-mb.vercel.app
+      # Log de prueba conocido, usado para verificar lectura real de la base.
+      TEST_LOG_ID: 2b7c08d6-3f66-40c3-8554-7f9baaac1172
+    steps:
+      - name: Frontend (Vercel)
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL")
+          echo "Vercel: HTTP $code"
+          test "$code" = "200"
+
+      - name: Backend (submit-form + n8n + base de datos, avisa por Slack)
+        run: |
+          resp=$(curl -s -X POST "$SUPABASE_URL/functions/v1/daily-health-check" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "apikey: $SUPABASE_ANON_KEY")
+          echo "$resp"
+          echo "$resp" | grep -q '"ok":true'
+
+      - name: Lectura de base de datos (view-submission)
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$SUPABASE_URL/functions/v1/view-submission?id=$TEST_LOG_ID&format=json" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "apikey: $SUPABASE_ANON_KEY")
+          echo "view-submission: HTTP $code"
+          test "$code" = "200"
+
+      # GitHub desactiva los crons tras 60 días sin actividad en el repo;
+      # este paso los mantiene habilitados automáticamente.
+      - name: Keep-alive del workflow
+        uses: gautamkrishnar/keepalive-workflow@v2

@@ -29,6 +29,24 @@ async function checkSubmitForm(): Promise<{ ok: boolean; detail: string }> {
   }
 }
 
+async function checkDatabase(): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/submission_logs?select=id&limit=1`,
+      {
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+        },
+      }
+    );
+    return { ok: res.ok, detail: `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 async function checkN8nWebhook(): Promise<{ ok: boolean; detail: string }> {
   try {
     const res = await fetch(WEBHOOK_URL, { method: "GET" });
@@ -82,18 +100,23 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const [submitForm, n8n] = await Promise.all([checkSubmitForm(), checkN8nWebhook()]);
-  const allOk = submitForm.ok && n8n.ok;
+  const [submitForm, n8n, database] = await Promise.all([
+    checkSubmitForm(),
+    checkN8nWebhook(),
+    checkDatabase(),
+  ]);
+  const allOk = submitForm.ok && n8n.ok && database.ok;
 
   const lines = [
     `${submitForm.ok ? "✅" : "❌"} *Edge Function (submit-form):* ${submitForm.detail}`,
     `${n8n.ok ? "✅" : "❌"} *Webhook n8n:* ${n8n.detail}`,
+    `${database.ok ? "✅" : "❌"} *Base de datos (submission_logs):* ${database.detail}`,
   ];
 
   await sendSlack(allOk, lines);
 
   return new Response(
-    JSON.stringify({ ok: allOk, checks: { submitForm, n8n } }),
+    JSON.stringify({ ok: allOk, checks: { submitForm, n8n, database } }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
   );
 });
