@@ -11,7 +11,7 @@ const WEBHOOK_URL =
   "https://sephar2447.app.n8n.cloud/webhook/6dbb80e4-545c-4f0b-9151-563a0bea6ac5";
 
 const SLACK_NOTIFICATION_DESTINATION =
-  Deno.env.get("SLACK_NOTIFICATION_DESTINATION") || "#client-onboarding-alerts-2026";
+  Deno.env.get("SLACK_NOTIFICATION_DESTINATION") || "#form-new-clients";
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
