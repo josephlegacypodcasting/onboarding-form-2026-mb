@@ -5,13 +5,25 @@ on:
     # Lunes y jueves 13:00 UTC = 8:00 AM Bogotá. Dos veces por semana para
     # mantener actividad en Supabase free (pausa tras ~7 días inactivo).
     - cron: "0 13 * * 1,4"
+    # Domingo 15:00 UTC = 10:00 AM Bogotá: envío de prueba silencioso.
+    # Solo escribe en submission_logs (status = 'test'); no llega a n8n ni a Slack.
+    - cron: "0 15 * * 0"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Qué ejecutar"
+        type: choice
+        options:
+          - health-check
+          - test-submission
+        default: health-check
 
 permissions:
   actions: write
 
 jobs:
   health-check:
+    if: github.event.schedule != '0 15 * * 0' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'health-check')
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: https://ebrlenczijfhcrvjbkke.supabase.co
@@ -48,3 +60,27 @@ jobs:
       # este paso los mantiene habilitados automáticamente.
       - name: Keep-alive del workflow
         uses: gautamkrishnar/keepalive-workflow@v2
+  test-submission:
+    # Domingos (y a mano con mode = test-submission). Mantiene activa la base
+    # escribiendo un log de prueba; submit-form no lo reenvía a n8n ni a Slack.
+    if: github.event.schedule == '0 15 * * 0' || inputs.mode == 'test-submission'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://ebrlenczijfhcrvjbkke.supabase.co
+      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVicmxlbmN6aWpmaGNydmpia2tlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5MjY3MjMsImV4cCI6MjA5ODUwMjcyM30.AtkRmpyKOA4sMnyPzvpzy9PYtC1gf1byjiJwHthxD-4
+      KEEPALIVE_SECRET: ${{ secrets.KEEPALIVE_SECRET }}
+    steps:
+      - name: Envío de prueba (solo base de datos)
+        run: |
+          if [ -z "$KEEPALIVE_SECRET" ]; then
+            echo "Falta el secret KEEPALIVE_SECRET en GitHub"; exit 1
+          fi
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          resp=$(curl -s -X POST "$SUPABASE_URL/functions/v1/submit-form" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "x-keepalive-secret: $KEEPALIVE_SECRET" \
+            --data "{\"is_test\":true,\"form_type\":\"Keep-alive test\",\"name\":\"Weekly test submission (GitHub Actions)\",\"submitted_at\":\"$now\"}")
+          echo "$resp"
+          echo "$resp" | grep -q '"test":true'

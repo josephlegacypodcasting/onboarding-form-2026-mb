@@ -60,3 +60,19 @@ supabase functions deploy daily-health-check
 - `supabase/functions/submit-form` — receives submissions, retries the n8n webhook, logs to `submission_logs`, and notifies Slack with a link to the branded response page.
 - `supabase/functions/view-submission` — renders that response as a standalone, brand-styled HTML page (purple/orange Market Better palette, grouped by topic, print/PDF friendly) so an SDR can review it live with a client.
 - `supabase/functions/daily-health-check` — periodic check that `submit-form` and the n8n webhook are reachable.
+- `.github/workflows/health-check.yml` — GitHub Actions: health check on Mondays and Thursdays, and a silent test submission every Sunday (15:00 UTC / 10:00 Bogotá) so Supabase sees activity and does not pause the project.
+
+### Weekly test submission (Sunday)
+
+A request to `submit-form` with the header `x-keepalive-secret` (or `"is_test": true` in the body) is a **test submission**: it is saved in `submission_logs` with `status = 'test'` and is **never** forwarded to n8n or Slack. Test rows older than 30 days are deleted automatically. If the secret is missing or wrong the request is rejected (401), and it is still not forwarded.
+
+Setup:
+
+| Where | What |
+| --- | --- |
+| GitHub → repo Settings → Secrets and variables → Actions | `KEEPALIVE_SECRET` = a random value |
+| Supabase table `public.keepalive_config` (migration `20261211180000_keepalive_config.sql`) | `secret_sha256` = SHA-256 hex of that value |
+
+Alternatively set `KEEPALIVE_SECRET` as a Supabase Edge Function secret; when present it takes precedence over the table.
+
+Run it by hand from GitHub → Actions → Health check → Run workflow, choosing `test-submission`.

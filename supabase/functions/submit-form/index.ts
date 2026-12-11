@@ -18,6 +18,69 @@ const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
 );
 
+// Secret for the Sunday test submission (GitHub Actions, health-check.yml).
+// Checked against the KEEPALIVE_SECRET env var if set, otherwise against the
+// SHA-256 hash stored in public.keepalive_config (readable only by the service role).
+// Test submissions are only logged in the database: they never reach n8n or Slack.
+const KEEPALIVE_SECRET = Deno.env.get("KEEPALIVE_SECRET");
+const TEST_LOG_RETENTION_DAYS = 30;
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function isValidKeepaliveSecret(provided: string | null): Promise<boolean> {
+  if (!provided) return false;
+  if (KEEPALIVE_SECRET) return provided === KEEPALIVE_SECRET;
+  const { data, error } = await supabaseAdmin
+    .from("keepalive_config")
+    .select("secret_sha256")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data?.secret_sha256) {
+    console.error("Keep-alive secret not configured:", error?.message ?? "no row");
+    return false;
+  }
+  return (await sha256Hex(provided)) === data.secret_sha256;
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    status,
+  });
+}
+
+async function handleTestSubmission(
+  req: Request,
+  body: Record<string, unknown>
+): Promise<Response> {
+  if (!(await isValidKeepaliveSecret(req.headers.get("x-keepalive-secret")))) {
+    console.warn("Rejected test submission: missing or invalid keep-alive secret");
+    return jsonResponse({ success: false, error: "Unauthorized test submission" }, 401);
+  }
+
+  const logId = await saveSubmissionLog({ payload: body, status: "test", attempts: 0 });
+  if (!logId) {
+    return jsonResponse({ success: false, error: "Could not write test log" }, 500);
+  }
+
+  // Keep the table tidy: drop old keep-alive rows.
+  const cutoff = new Date(Date.now() - TEST_LOG_RETENTION_DAYS * 86_400_000).toISOString();
+  const { error } = await supabaseAdmin
+    .from("submission_logs")
+    .delete()
+    .eq("status", "test")
+    .lt("created_at", cutoff);
+  if (error) console.warn("Failed to prune old test logs:", error.message);
+
+  console.log("Keep-alive test submission logged (n8n and Slack skipped)");
+  return jsonResponse({ success: true, test: true, log_id: logId });
+}
+
 
 async function saveSubmissionLog(log: {
   payload: Record<string, unknown>;
@@ -241,6 +304,12 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
+
+    // Test submissions never go to n8n or Slack, even when the secret is wrong.
+    if (body?.is_test === true || req.headers.has("x-keepalive-secret")) {
+      return await handleTestSubmission(req, body);
+    }
+
     const appBaseUrl =
       (typeof body.app_origin === "string" && body.app_origin) ||
       req.headers.get("origin") ||
