@@ -15,9 +15,14 @@ import type { VipRoundtableFormData } from "@/types/vipRoundtableForm";
 
 export type VipForm = UseFormReturn<VipRoundtableFormData>;
 
+// Only the plain-text fields; lists (attendees, uploads) have their own components.
+type VipTextField = {
+  [K in keyof VipRoundtableFormData]: VipRoundtableFormData[K] extends string | undefined ? K : never;
+}[keyof VipRoundtableFormData];
+
 interface VipFieldProps {
   form: VipForm;
-  name: keyof VipRoundtableFormData;
+  name: VipTextField;
   label: string;
   required?: boolean;
   description?: string;

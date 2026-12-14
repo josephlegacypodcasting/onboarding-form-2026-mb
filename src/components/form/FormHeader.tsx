@@ -1,4 +1,4 @@
-import logoMarketBetter from "@/assets/logo-market-better.webp";
+import MarketBetterLogo from "./MarketBetterLogoWhite";
 
 interface FormHeaderProps {
   title?: string;
@@ -12,11 +12,7 @@ const FormHeader = ({
   return (
     <div className="mb-8 text-center">
       <div className="flex justify-center mb-6">
-        <img
-          src={logoMarketBetter}
-          alt="Market Better"
-          className="w-1/2 max-w-[200px] h-auto"
-        />
+        <MarketBetterLogo color="#111111" className="w-1/2 max-w-[180px] h-auto" />
       </div>
       <h1 className="text-2xl font-medium text-foreground mb-2">
         {title}

@@ -9,6 +9,7 @@ import {
   VIP_FORM_TYPE,
   VIP_STEP_FIELDS,
   VIP_TOTAL_STEPS,
+  toVipPayload,
   type VipRoundtableFormData,
 } from "@/types/vipRoundtableForm";
 
@@ -45,7 +46,7 @@ export const useVipRoundtableForm = () => {
       setIsSubmitting(true);
       try {
         await submitFormPayload({
-          ...data,
+          ...toVipPayload(data),
           form_type: VIP_FORM_TYPE,
           submitted_at: new Date().toISOString(),
           app_origin:

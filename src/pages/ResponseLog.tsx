@@ -112,6 +112,9 @@ const LABEL_OVERRIDES: Record<string, string> = {
   key_pain_points: "Key Pain Points Solved",
   product_or_service: "Product / Service",
   exclusions: "Companies / Industries to Exclude",
+  competitors: "Competitors",
+  customer_dnc_list: "Current Customers & Do Not Contact List",
+  dinner_attendees: "Dinner Attendees",
   lead_handoff_name: "Warm Leads & RSVPs — Name",
   lead_handoff_email: "Warm Leads & RSVPs — Email",
   outreach_guidelines: "Outreach Tone, No-Go Topics & Buyer Pains",
@@ -121,6 +124,9 @@ const LABEL_OVERRIDES: Record<string, string> = {
   linkedin_password: "LinkedIn Password",
   event_city_and_date: "Event City & Dinner Date",
   venue_ideas: "Restaurant / Venue Ideas",
+  target_city: "Target City",
+  restaurant_preferences: "Restaurant Preferences / Exclusions",
+  pipeline_invites: "Pipeline Review — Invites",
   roundtable_theme: "Roundtable Theme",
   dream_invite_list: "Priority Invite List",
   host_bio: "Host Bio",
@@ -151,12 +157,12 @@ const VIP_SECTIONS: { title: string; fields: string[] }[] = [
     ],
   },
   {
-    title: "Offer & Positioning",
-    fields: ["product_or_service", "differentiator", "exclusions"],
+    title: "Core Offering, Differentiation & Exclusions",
+    fields: ["product_or_service", "differentiator", "competitors", "customer_dnc_list", "exclusions"],
   },
   {
-    title: "Outbound — Warm Leads & RSVPs",
-    fields: ["lead_handoff_name", "lead_handoff_email", "outreach_guidelines"],
+    title: "Event Information",
+    fields: ["dinner_attendees", "lead_handoff_name", "lead_handoff_email", "outreach_guidelines"],
   },
   {
     title: "Outbound — LinkedIn Access",
@@ -164,7 +170,15 @@ const VIP_SECTIONS: { title: string; fields: string[] }[] = [
   },
   {
     title: "VIP Roundtable Event",
-    fields: ["event_city_and_date", "venue_ideas", "roundtable_theme", "dream_invite_list"],
+    fields: [
+      "target_city",
+      "restaurant_preferences",
+      "roundtable_theme",
+      "pipeline_invites",
+      "event_city_and_date",
+      "venue_ideas",
+      "dream_invite_list",
+    ],
   },
   {
     title: "Host, Brand & Tech Setup",
@@ -181,6 +195,59 @@ const VIP_SECTIONS: { title: string; fields: string[] }[] = [
     fields: ["additional_info"],
   },
 ];
+
+const FILES_URL = `${import.meta.env.VITE_SUPABASE_URL || ""}/functions/v1/get-file-link`;
+const FILE_FIELDS = new Set(["customer_dnc_list"]);
+
+interface StoredFile {
+  name: string;
+  path: string;
+  size?: number;
+}
+
+// Attachments live in a private bucket: each click asks for a 5-minute download link.
+function FileList({ logId, value }: { logId: string; value: unknown }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const files = (Array.isArray(value) ? value : []).filter(
+    (f): f is StoredFile => !!f && typeof f === "object" && typeof (f as StoredFile).path === "string"
+  );
+
+  const download = async (file: StoredFile) => {
+    setBusy(file.path);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${FILES_URL}?id=${encodeURIComponent(logId)}&path=${encodeURIComponent(file.path)}`,
+        { headers: { apikey: VIEW_KEY, Authorization: `Bearer ${VIEW_KEY}` } }
+      );
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.url) throw new Error(result?.error || "Download failed");
+      window.open(result.url, "_blank", "noopener");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Download failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      {files.map((f) => (
+        <button
+          key={f.path}
+          type="button"
+          onClick={() => download(f)}
+          disabled={busy === f.path}
+          className="block text-left text-[#F04E23] font-semibold underline-offset-2 hover:underline break-all disabled:opacity-60"
+        >
+          {busy === f.path ? "Preparing download…" : `⬇ ${f.name}`}
+        </button>
+      ))}
+      {error && <p className="text-xs text-[#F04E23]">{error}</p>}
+    </div>
+  );
+}
 
 // Hidden until clicked, so it is not exposed when the page is shared on screen.
 const SECRET_FIELDS = new Set(["linkedin_password"]);
@@ -247,10 +314,12 @@ function Section({
   title,
   fields,
   payload,
+  logId,
 }: {
   title: string;
   fields: string[];
   payload: Record<string, unknown>;
+  logId: string;
 }) {
   const visibleFields = fields.filter((key) => {
     const v = payload[key];
@@ -280,6 +349,8 @@ function Section({
             <div className="text-sm text-[#251C3D] leading-relaxed">
               {SECRET_FIELDS.has(key) ? (
                 <SecretValue value={String(payload[key])} />
+              ) : FILE_FIELDS.has(key) ? (
+                <FileList logId={logId} value={payload[key]} />
               ) : (
                 <FieldValue value={payload[key]} />
               )}
@@ -405,10 +476,10 @@ const ResponseLog = () => {
             </div>
 
             {sections.map((s) => (
-              <Section key={s.title} title={s.title} fields={s.fields} payload={payload} />
+              <Section key={s.title} title={s.title} fields={s.fields} payload={payload} logId={log.id} />
             ))}
             {extraKeys.length > 0 && (
-              <Section title="Other Details" fields={extraKeys} payload={payload} />
+              <Section title="Other Details" fields={extraKeys} payload={payload} logId={log.id} />
             )}
 
             <p className="text-center text-xs text-[#6B647F] mt-7 print:mt-4">

@@ -1,6 +1,8 @@
 import FormCard from "../form/FormCard";
 import StepHeader from "../onboarding/StepHeader";
 import VipField, { type VipForm } from "./VipField";
+import AttendeesField from "./AttendeesField";
+import FileUploadField from "./FileUploadField";
 
 interface StepProps {
   form: VipForm;
@@ -50,7 +52,7 @@ export const VipStep2Icp = ({ form }: StepProps) => (
   <FormCard>
     <StepHeader
       title="Ideal Client Profile (ICP)"
-      description="Defines the target accounts and decision-makers for your local outbound prospect list (200–300 companies)."
+      description="Defines the target accounts and decision-makers for your local outbound prospect list."
     />
     <div className="space-y-6">
       <SubHeading title="Primary Target Segment" />
@@ -104,7 +106,7 @@ export const VipStep2Icp = ({ form }: StepProps) => (
       <VipField
         form={form}
         name="key_pain_points"
-        label="Key pain points your solution solves"
+        label="Key pain points you solve for this persona"
         required
         rows={4}
         placeholder="Problems you fix for this persona"
@@ -117,8 +119,8 @@ export const VipStep2Icp = ({ form }: StepProps) => (
 export const VipStep3Offer = ({ form }: StepProps) => (
   <FormCard>
     <StepHeader
-      title="Offer & Positioning"
-      description="Your core offering, differentiation, and do-not-contact exclusions."
+      title="Core Offering, Differentiation & Exclusions"
+      description="Your core offering, what sets you apart, and who we should leave off the list."
     />
     <div className="space-y-6">
       <VipField
@@ -139,13 +141,14 @@ export const VipStep3Offer = ({ form }: StepProps) => (
       />
       <VipField
         form={form}
-        name="exclusions"
-        label="Companies or industries to exclude"
+        name="competitors"
+        label="Who is your competition?"
         required
         rows={4}
-        description="Competitors, current customers, or anyone on a do-not-contact list."
+        description="List a few of your competitors."
         placeholder="One per line"
       />
+      <FileUploadField form={form} />
     </div>
   </FormCard>
 );
@@ -155,33 +158,11 @@ export const VipStep4Outbound = ({ form }: StepProps) => (
   <FormCard>
     <StepHeader
       title="Outbound Marketing"
-      description="The core engine of the VIP Roundtable: Email, LinkedIn, and Cold Calling to 200–300 local ICP prospects."
+      description="VIP Roundtable email, LinkedIn, and cold calling to your local ICP prospects."
     />
     <div className="space-y-6">
-      <SubHeading title="Warm Lead & RSVP Handoff" />
-      <VipField
-        form={form}
-        name="lead_handoff_name"
-        label="What name will be accepting warm leads & dinner RSVPs?"
-        required
-        placeholder="Full name"
-      />
-      <VipField
-        form={form}
-        name="lead_handoff_email"
-        label="What email address will be accepting warm leads & dinner RSVPs?"
-        required
-        type="email"
-        placeholder="name@company.com"
-      />
-      <VipField
-        form={form}
-        name="outreach_guidelines"
-        label="Tone of the outreach, anything we must not say, and the pains your best customers have before buying"
-        required
-        rows={5}
-        placeholder="Tone, no-go topics, buyer pains"
-      />
+      <SubHeading title="Event Information" />
+      <AttendeesField form={form} />
 
       <SubHeading
         title="LinkedIn Access"
@@ -219,20 +200,19 @@ export const VipStep5Event = ({ form }: StepProps) => (
       <SubHeading title="The Dinner" />
       <VipField
         form={form}
-        name="event_city_and_date"
-        label="Target event city & preferred dinner date / window"
+        name="target_city"
+        label="Target City"
         required
-        rows={3}
-        description="City or metro, your target date around Day 90, and any blackout dates."
-        placeholder="e.g., Philadelphia — March 15; avoid the week of March 2"
+        description="We'll pick the dinner date together on the Kick-Off Call."
+        placeholder="e.g., Philadelphia"
       />
       <VipField
         form={form}
-        name="venue_ideas"
-        label="Preferred restaurant / venue ideas"
+        name="restaurant_preferences"
+        label="Are there any preferred restaurants you have, or any you want to avoid / leave off the list?"
+        required
         rows={3}
-        description="Note: the dinner budget is capped at $3,000."
-        placeholder="Restaurants or venues you like in the area"
+        placeholder="Restaurants you'd like, and any to avoid"
       />
       <VipField
         form={form}
@@ -243,13 +223,13 @@ export const VipStep5Event = ({ form }: StepProps) => (
         description="The IT/AI theme for the evening, and whether you'd like a 15–20 minute guest speaker."
         placeholder="Theme, topic, and guest speaker preference"
       />
+      <SubHeading title="Pipeline Review" />
       <VipField
         form={form}
-        name="dream_invite_list"
-        label="Priority / “dream” invite list"
+        name="pipeline_invites"
+        label="Is there anyone in your sales pipeline that you would like to invite to this?"
         rows={4}
-        description="Warm or on-the-fence prospects you especially want invited. Names, companies, or a link to a list."
-        placeholder="Names / companies, or a link"
+        placeholder="Names and companies, or a link to a list"
       />
 
       <SubHeading title="Host & Brand Assets" description="Featured on the event landing page and guest-facing materials." />

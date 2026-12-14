@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 // VIP Tech Roundtable onboarding (outbound-only, 90-day dinner program).
-// Field list follows "Client Onboarding Form – VIP Roundtable Review (Redlined)",
-// approved by Mike on 2026-12-14.
+// Field list follows the redlined review approved by Mike (2026-12-14) and
+// Anna & Mike's second round of edits (same day).
 
 export const VIP_FORM_TYPE = "VIP Roundtable Onboarding Form";
 
@@ -20,6 +20,23 @@ const flexibleUrl = (message = "Please enter a valid URL (e.g. site.com)") =>
       (value) => /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(value),
       { message }
     );
+
+export const attendeeSchema = z.object({
+  name: required("Name is required"),
+  email: z.string().trim().email("Please enter a valid email address"),
+});
+export type Attendee = z.infer<typeof attendeeSchema>;
+
+// A file already uploaded to the private `vip-uploads` bucket.
+export const uploadedFileSchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  size: z.number(),
+});
+export type UploadedFile = z.infer<typeof uploadedFileSchema>;
+
+export const VIP_UPLOAD_MAX_FILES = 5;
+export const VIP_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 
 export const vipRoundtableSchema = z.object({
   // Step 1 — Contact & Company
@@ -40,25 +57,26 @@ export const vipRoundtableSchema = z.object({
   target_job_titles: required(),
   key_pain_points: required(),
 
-  // Step 3 — Offer & Positioning
+  // Step 3 — Core Offering, Differentiation & Exclusions
   product_or_service: required(),
   differentiator: required(),
-  exclusions: required(),
+  competitors: required(),
+  customer_dnc_list: z.array(uploadedFileSchema).max(VIP_UPLOAD_MAX_FILES).default([]),
 
-  // Step 4 — Outbound Marketing
-  lead_handoff_name: required("Name is required"),
-  lead_handoff_email: z.string().email("Please enter a valid email address"),
-  outreach_guidelines: required(),
+  // Step 4 — The Core Engine (outbound)
+  dinner_attendees: z
+    .array(attendeeSchema)
+    .min(1, "Please add at least one attendee"),
   linkedin_name: required("Name is required"),
   linkedin_url: flexibleUrl("Please enter a valid LinkedIn URL"),
   linkedin_username: required("Username is required"),
   linkedin_password: required("Password is required"),
 
   // Step 5 — VIP Roundtable Event & Tech Setup
-  event_city_and_date: required(),
-  venue_ideas: optional(),
+  target_city: required(),
+  restaurant_preferences: required(),
   roundtable_theme: required(),
-  dream_invite_list: optional(),
+  pipeline_invites: optional(),
   host_bio: required(),
   host_headshot_link: required("Please add a link to the headshot"),
   logo_files_link: required("Please add a link to the logo files"),
@@ -85,21 +103,19 @@ export const VIP_STEP_FIELDS: Record<number, (keyof VipRoundtableFormData)[]> = 
     "target_job_titles",
     "key_pain_points",
   ],
-  3: ["product_or_service", "differentiator", "exclusions"],
+  3: ["product_or_service", "differentiator", "competitors", "customer_dnc_list"],
   4: [
-    "lead_handoff_name",
-    "lead_handoff_email",
-    "outreach_guidelines",
+    "dinner_attendees",
     "linkedin_name",
     "linkedin_url",
     "linkedin_username",
     "linkedin_password",
   ],
   5: [
-    "event_city_and_date",
-    "venue_ideas",
+    "target_city",
+    "restaurant_preferences",
     "roundtable_theme",
-    "dream_invite_list",
+    "pipeline_invites",
     "host_bio",
     "host_headshot_link",
     "logo_files_link",
@@ -109,6 +125,19 @@ export const VIP_STEP_FIELDS: Record<number, (keyof VipRoundtableFormData)[]> = 
   6: [],
 };
 
-export const vipDefaultValues: VipRoundtableFormData = Object.fromEntries(
-  Object.keys(vipRoundtableSchema.shape).map((key) => [key, ""])
-) as VipRoundtableFormData;
+export const vipDefaultValues: VipRoundtableFormData = {
+  ...(Object.fromEntries(
+    Object.keys(vipRoundtableSchema.shape).map((key) => [key, ""])
+  ) as VipRoundtableFormData),
+  customer_dnc_list: [],
+  dinner_attendees: [{ name: "", email: "" }],
+};
+
+// Payload sent to submit-form: attendees flattened to readable strings so
+// n8n, Slack and the response page can show them without extra mapping.
+export function toVipPayload(data: VipRoundtableFormData) {
+  return {
+    ...data,
+    dinner_attendees: data.dinner_attendees.map((a) => `${a.name.trim()} — ${a.email.trim()}`),
+  };
+}
