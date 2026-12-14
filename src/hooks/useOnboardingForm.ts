@@ -20,7 +20,7 @@ const SUBMIT_FORM_URL = `${
 
 const SUBMIT_FORM_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
 
-async function submitFormPayload(payload: Record<string, unknown>) {
+export async function submitFormPayload(payload: Record<string, unknown>) {
   const response = await fetch(SUBMIT_FORM_URL, {
     method: "POST",
     headers: {

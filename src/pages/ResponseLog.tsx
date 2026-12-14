@@ -103,9 +103,103 @@ const LABEL_OVERRIDES: Record<string, string> = {
   invoice_emails: "Invoice Emails",
   legal_name: "Full Legal Name",
   billing_company_name: "Billing Company Name (if different)",
+  // VIP Roundtable form
+  company_linkedin: "Company LinkedIn",
+  target_industries: "Target Industries",
+  target_revenue_range: "Target Revenue Range",
+  other_targeting_preferences: "Other Targeting Preferences",
+  target_job_titles: "Target Job Titles",
+  key_pain_points: "Key Pain Points Solved",
+  product_or_service: "Product / Service",
+  exclusions: "Companies / Industries to Exclude",
+  lead_handoff_name: "Warm Leads & RSVPs — Name",
+  lead_handoff_email: "Warm Leads & RSVPs — Email",
+  outreach_guidelines: "Outreach Tone, No-Go Topics & Buyer Pains",
+  linkedin_name: "LinkedIn Profile Owner",
+  linkedin_url: "LinkedIn URL",
+  linkedin_username: "LinkedIn Username",
+  linkedin_password: "LinkedIn Password",
+  event_city_and_date: "Event City & Dinner Date",
+  venue_ideas: "Restaurant / Venue Ideas",
+  roundtable_theme: "Roundtable Theme",
+  dream_invite_list: "Priority Invite List",
+  host_bio: "Host Bio",
+  host_headshot_link: "Host Headshot",
+  logo_files_link: "Logo Files",
+  website_tech_contact: "Website / RB2B Tech Contact",
+  chatbot_faqs: "AI Chatbot FAQs",
 };
 
-const ALL_KNOWN_FIELDS = new Set(SECTIONS.flatMap((s) => s.fields));
+const VIP_FORM_TYPE = "VIP Roundtable Onboarding Form";
+
+// Mirrors the 6 steps of the VIP Roundtable form (/vip-roundtable).
+const VIP_SECTIONS: { title: string; fields: string[] }[] = [
+  {
+    title: "Business Information",
+    fields: ["email", "company_name", "phone", "address", "website", "company_linkedin"],
+  },
+  {
+    title: "Ideal Client Profile",
+    fields: [
+      "target_industries",
+      "target_revenue_range",
+      "target_company_size",
+      "target_geography",
+      "other_targeting_preferences",
+      "target_job_titles",
+      "key_pain_points",
+    ],
+  },
+  {
+    title: "Offer & Positioning",
+    fields: ["product_or_service", "differentiator", "exclusions"],
+  },
+  {
+    title: "Outbound — Warm Leads & RSVPs",
+    fields: ["lead_handoff_name", "lead_handoff_email", "outreach_guidelines"],
+  },
+  {
+    title: "Outbound — LinkedIn Access",
+    fields: ["linkedin_name", "linkedin_url", "linkedin_username", "linkedin_password"],
+  },
+  {
+    title: "VIP Roundtable Event",
+    fields: ["event_city_and_date", "venue_ideas", "roundtable_theme", "dream_invite_list"],
+  },
+  {
+    title: "Host, Brand & Tech Setup",
+    fields: [
+      "host_bio",
+      "host_headshot_link",
+      "logo_files_link",
+      "website_tech_contact",
+      "chatbot_faqs",
+    ],
+  },
+  {
+    title: "Additional Info",
+    fields: ["additional_info"],
+  },
+];
+
+// Hidden until clicked, so it is not exposed when the page is shared on screen.
+const SECRET_FIELDS = new Set(["linkedin_password"]);
+
+function SecretValue({ value }: { value: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-3">
+      <span className="font-mono break-all">{shown ? value : "••••••••"}</span>
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        className="text-xs font-semibold text-[#5B3FA0] hover:underline print:hidden"
+      >
+        {shown ? "Hide" : "Show"}
+      </button>
+    </span>
+  );
+}
 const HIDDEN_FIELDS = new Set(["form_type", "app_origin", "submitted_at", "name"]);
 
 function humanize(key: string) {
@@ -184,7 +278,11 @@ function Section({
               {humanize(key)}
             </div>
             <div className="text-sm text-[#251C3D] leading-relaxed">
-              <FieldValue value={payload[key]} />
+              {SECRET_FIELDS.has(key) ? (
+                <SecretValue value={String(payload[key])} />
+              ) : (
+                <FieldValue value={payload[key]} />
+              )}
             </div>
           </div>
         ))}
@@ -238,8 +336,10 @@ const ResponseLog = () => {
     : "";
   const isSuccess = log?.status === "success";
 
+  const sections = formType === VIP_FORM_TYPE ? VIP_SECTIONS : SECTIONS;
+  const knownFields = new Set(sections.flatMap((s) => s.fields));
   const extraKeys = Object.keys(payload).filter(
-    (k) => !ALL_KNOWN_FIELDS.has(k) && !HIDDEN_FIELDS.has(k)
+    (k) => !knownFields.has(k) && !HIDDEN_FIELDS.has(k)
   );
 
   return (
@@ -304,7 +404,7 @@ const ResponseLog = () => {
               </div>
             </div>
 
-            {SECTIONS.map((s) => (
+            {sections.map((s) => (
               <Section key={s.title} title={s.title} fields={s.fields} payload={payload} />
             ))}
             {extraKeys.length > 0 && (
